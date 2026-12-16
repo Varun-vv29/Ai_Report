@@ -105,6 +105,25 @@ def reset() -> None:
         con.close()
 
 
+def clear_failures(kind: str) -> int:
+    """Delete failed rows of one kind (e.g. 'timeout') so the next run_all retries them.
+
+    Rows are matched by re-classifying their stored error, so older raw messages such as
+    'The read operation timed out' count as 'timeout' too. Returns how many were cleared.
+    """
+    init_db()
+    con = connect()
+    try:
+        failed = con.execute("SELECT receipt_id, setup, error FROM results WHERE status = 'failed'").fetchall()
+        targets = [(r["receipt_id"], r["setup"]) for r in failed
+                   if classify_error(Exception(r["error"] or "")) == kind]
+        con.executemany("DELETE FROM results WHERE receipt_id = ? AND setup = ?", targets)
+        con.commit()
+        return len(targets)
+    finally:
+        con.close()
+
+
 def _save(receipt_id, setup, status, error, raw, values, latency_ms) -> None:
     con = connect()
     try:
@@ -149,5 +168,9 @@ def run_all(progress_callback=None, call_model=call_gemini, sleep=time.sleep) ->
 
 
 if __name__ == "__main__":
+    import sys
+
+    if "--retry-timeouts" in sys.argv:
+        print(f"Cleared {clear_failures('timeout')} timed-out answers; retrying them.")
     run_all(progress_callback=print)
     print("Done.")

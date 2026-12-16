@@ -80,6 +80,29 @@ def test_classify_error():
     assert runner.classify_error(ValueError("bad_json")) == "bad_json"
 
 
+def test_retry_timeouts_reruns_only_timed_out_rows(tmp_data):
+    replies = iter([Exception("The read operation timed out"), Exception("429 RESOURCE_EXHAUSTED")])
+
+    def model(m, b):
+        r = next(replies, ANSWER)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+    runner.run_all(call_model=model, sleep=no_sleep)
+    assert sorted(r[3] for r in rows() if r[2] == "failed") == ["rate_limit", "timeout"]
+    assert runner.clear_failures("timeout") == 1
+    again = []
+    runner.run_all(call_model=lambda m, b: again.append(m) or ANSWER, sleep=no_sleep)
+    assert len(again) == 1
+    assert [r[3] for r in rows() if r[2] == "failed"] == ["rate_limit"]
+
+
+def test_timeout_is_120_seconds():
+    import config
+    assert config.REQUEST_TIMEOUT_MS == 120_000
+
+
 def test_reset(tmp_data):
     runner.run_all(call_model=lambda m, b: ANSWER, sleep=no_sleep)
     runner.reset()

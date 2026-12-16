@@ -40,4 +40,4 @@ Return ONLY a JSON object with exactly these keys:
 If a value is not visible, use null."""
 
 SLEEP_SECONDS = 5          # free tier rate limit
-REQUEST_TIMEOUT_MS = 60_000
+REQUEST_TIMEOUT_MS = 120_000  # Flash answers take up to ~60 s; 120 s judges reading, not speed
