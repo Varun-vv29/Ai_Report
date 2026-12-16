@@ -78,7 +78,8 @@ def classify_error(exc: Exception) -> str:
         return "rate_limit"
     if isinstance(exc, json.JSONDecodeError) or (isinstance(exc, ValueError) and message == "bad_json"):
         return "bad_json"
-    if isinstance(exc, TimeoutError) or "timeout" in message.lower() or "deadline" in message.lower():
+    lowered = message.lower()
+    if isinstance(exc, TimeoutError) or any(w in lowered for w in ("timeout", "timed out", "deadline")):
         return "timeout"
     return message[:200] or type(exc).__name__
 

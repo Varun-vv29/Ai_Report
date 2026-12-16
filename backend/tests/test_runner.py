@@ -74,6 +74,7 @@ def test_parse_answer_tolerates_list_extra_and_missing_keys():
 def test_classify_error():
     assert runner.classify_error(TimeoutError()) == "timeout"
     assert runner.classify_error(Exception("Deadline exceeded")) == "timeout"
+    assert runner.classify_error(Exception("The read operation timed out")) == "timeout"
     assert runner.classify_error(json.JSONDecodeError("x", "", 0)) == "bad_json"
     assert runner.classify_error(Exception("429 RESOURCE_EXHAUSTED")) == "rate_limit"
     assert runner.classify_error(ValueError("bad_json")) == "bad_json"
