@@ -7,16 +7,38 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 import config
 import runner
 import scores
+import try_receipt
 from marking import MARKING_RULES
 
 log = logging.getLogger("ai-report-card")
 
 state = {"running": False, "last_error": None}
 _lock = threading.Lock()
+
+
+def run_allowed() -> bool:
+    """Run/Reset are off unless ALLOW_RUN=1, so visitors to the live demo can't wipe its results."""
+    return os.environ.get("ALLOW_RUN") == "1"
+
+
+def _require_run_allowed() -> None:
+    if not run_allowed():
+        raise HTTPException(status_code=403, detail="read-only demo: set ALLOW_RUN=1 to run or reset")
+
+
+def try_allowed() -> bool:
+    """Uploads ("Try your own") are off unless ALLOW_TRY=1: each one spends the Gemini key."""
+    return os.environ.get("ALLOW_TRY") == "1"
+
+
+class TryRequest(BaseModel):
+    image: str
+    answers: dict[str, str | None] = {}
 
 
 def _run_in_background() -> None:
@@ -38,6 +60,11 @@ def create_app() -> FastAPI:
 
     @app.post("/run")
     def run():
+        _require_run_allowed()
+        try:
+            runner.require_api_key()
+        except RuntimeError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
         with _lock:
             if state["running"]:
                 return {"started": False, "reason": "already running"}
@@ -47,6 +74,7 @@ def create_app() -> FastAPI:
 
     @app.post("/reset")
     def reset():
+        _require_run_allowed()
         with _lock:
             if state["running"]:
                 raise HTTPException(status_code=409, detail="test is running")
@@ -79,7 +107,25 @@ def create_app() -> FastAPI:
     @app.get("/config")
     def get_config():
         return {"setups": config.SETUPS, "prompt": config.PROMPT, "marking_rules": MARKING_RULES,
-                "repo_url": os.environ.get("REPO_URL", "")}
+                "repo_url": os.environ.get("REPO_URL", ""), "allow_run": run_allowed(),
+                "allow_try": try_allowed()}
+
+    @app.post("/try/{setup_id}")
+    def try_receipt_endpoint(setup_id: str, body: TryRequest):
+        if not try_allowed():
+            raise HTTPException(status_code=403, detail="uploads are off: set ALLOW_TRY=1")
+        setup = next((s for s in config.SETUPS if s["id"] == setup_id), None)
+        if setup is None:
+            raise HTTPException(status_code=404, detail=f"no setup {setup_id}")
+        try:
+            img_bytes = try_receipt.prepare_image(body.image)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        try:
+            truth = try_receipt.clean_answers(body.answers)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=f"Check the {exc} you typed")
+        return try_receipt.read_receipt(setup, img_bytes, truth)
 
     @app.get("/export.csv")
     def export():
