@@ -22,3 +22,22 @@ FONT_CANDIDATES = [
     "C:/Windows/Fonts/CascadiaMono.ttf",
     "C:/Windows/Fonts/cour.ttf",
 ]
+
+# The two setups under test. Adding a model is one line here.
+# (gemini-3.5 is the newest generation offering both Flash and Flash-Lite as of 2026-12-16.)
+SETUPS = [
+    {"id": "flash", "model": "gemini-3.5-flash"},
+    {"id": "lite", "model": "gemini-3.5-flash-lite"},
+]
+
+# Same prompt for both setups; shown publicly in the UI.
+PROMPT = """You are reading a photo of a shop receipt.
+Return ONLY a JSON object with exactly these keys:
+"shop": the shop name as printed,
+"date": the receipt date as printed,
+"tax": the total tax amount (add up all tax lines),
+"total": the final amount paid (grand total after discounts).
+If a value is not visible, use null."""
+
+SLEEP_SECONDS = 5          # free tier rate limit
+REQUEST_TIMEOUT_MS = 60_000
