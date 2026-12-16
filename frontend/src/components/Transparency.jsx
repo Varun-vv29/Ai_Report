@@ -1,48 +1,51 @@
-import { accentFor, setupName } from "../lib";
+import { setupName } from "../lib";
+import Section from "./Section";
 
 export default function Transparency({ config }) {
   if (!config) return null;
   return (
-    <details className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
-      <summary className="cursor-pointer text-sm font-semibold uppercase tracking-wider text-zinc-400">
-        Transparency — prompt, models and marking rules
-      </summary>
-      <div className="mt-4 grid gap-6 md:grid-cols-2">
+    <Section id="method" title="How it was marked" note="The same prompt, models and rules used for every receipt">
+      <div className="grid gap-10 lg:grid-cols-2">
         <div>
-          <h3 className="mb-2 text-sm font-semibold text-zinc-300">Models</h3>
-          <ul className="space-y-1 text-sm">
+          <h3 className="font-semibold">Models</h3>
+          <dl className="mt-3 space-y-3">
             {config.setups.map((s) => (
-              <li key={s.id}>
-                <span className={`font-semibold ${accentFor(s.id).text}`}>{setupName(s.id)}</span>
-                <span className="ml-2 font-mono text-zinc-400">{s.model}</span>
+              <div key={s.id}>
+                <dt>
+                  {setupName(s.id)}: <span className="font-semibold">{s.model}</span>
+                </dt>
                 {s.fallbacks?.length > 0 && (
-                  <div className="ml-4 text-xs text-zinc-500">
-                    backups if unavailable: <span className="font-mono">{s.fallbacks.join(" → ")}</span>
-                  </div>
+                  <dd className="text-sm text-ink-soft">Backups, in order: {s.fallbacks.join(", ")}</dd>
                 )}
+              </div>
+            ))}
+          </dl>
+
+          <h3 className="mt-8 font-semibold">Prompt, the same for both</h3>
+          <pre className="mt-3 whitespace-pre-wrap border-l-2 border-rule bg-desk/35 px-4 py-3 font-mono text-[0.9rem] leading-relaxed">
+            {config.prompt}
+          </pre>
+        </div>
+
+        <div>
+          <h3 className="font-semibold">Marking rules</h3>
+          <ul className="mt-3 list-disc space-y-3 pl-5 leading-relaxed marker:text-ink-soft">
+            {config.marking_rules.map((r) => (
+              <li key={r} className="max-w-[62ch] pl-1">
+                {r}
               </li>
             ))}
           </ul>
-          <h3 className="mb-2 mt-5 text-sm font-semibold text-zinc-300">Prompt (same for both)</h3>
-          <pre className="whitespace-pre-wrap rounded-xl bg-zinc-950 p-3 text-xs text-zinc-300">{config.prompt}</pre>
-        </div>
-        <div>
-          <h3 className="mb-2 text-sm font-semibold text-zinc-300">Marking rules</h3>
-          <ul className="list-disc space-y-2 pl-5 text-sm text-zinc-300">
-            {config.marking_rules.map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
           {config.repo_url && (
-            <p className="mt-5 text-sm">
+            <p className="mt-6">
               Code, receipts and answer key:{" "}
-              <a className="text-indigo-300 underline" href={config.repo_url}>
-                {config.repo_url}
+              <a className="font-semibold underline decoration-ink/30 underline-offset-4 hover:decoration-ink" href={config.repo_url}>
+                {config.repo_url.replace(/^https?:\/\//, "")}
               </a>
             </p>
           )}
         </div>
       </div>
-    </details>
+    </Section>
   );
 }

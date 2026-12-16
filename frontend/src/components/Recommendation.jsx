@@ -1,24 +1,19 @@
-import { accentFor, setupName } from "../lib";
+import { setupName } from "../lib";
+import Section from "./Section";
 
 export default function Recommendation({ recommendation, setups }) {
   const { pick, reason } = recommendation;
-  if (!pick) {
-    return (
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 text-zinc-400">
-        <h2 className="text-sm font-semibold uppercase tracking-wider">Recommendation</h2>
-        <p className="mt-2">{reason}</p>
-      </section>
-    );
-  }
-  const a = accentFor(pick);
   return (
-    <section className={`rounded-2xl border bg-zinc-900 p-5 ring-1 ${a.border} ${a.ring} ${a.soft}`}>
-      <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">Recommendation</h2>
-      <p className="mt-2 text-2xl font-extrabold">
-        We choose <span className={a.text}>{setupName(pick)}</span>
-        <span className="ml-2 text-sm font-medium text-zinc-500">{setups[pick]?.model}</span>
-      </p>
-      <p className="mt-2 text-zinc-300">{reason}</p>
-    </section>
+    <Section id="remark" title="Remark" note="Which model we would use">
+      {pick ? (
+        <>
+          <p className="type-condensed text-4xl font-bold leading-tight sm:text-5xl">We choose {setupName(pick)}.</p>
+          <p className="mt-1 text-sm text-ink-soft">{setups[pick]?.model}</p>
+          <p className="mt-4 max-w-[62ch] text-lg leading-relaxed">{reason}</p>
+        </>
+      ) : (
+        <p className="text-lg text-ink-soft">No pick yet. A model is chosen once both have answered.</p>
+      )}
+    </Section>
   );
 }

@@ -82,7 +82,7 @@ def test_list_receipts(tmp_data):
     add("r01", "flash", **CORRECT["r01"])
     add("r01", "lite", **{**CORRECT["r01"], "total": "1"})
     first = scores.list_receipts()[0]
-    assert first == {"id": "r01", "tags": ["clean"], "flash_ok": True, "lite_ok": False}
+    assert first == {"id": "r01", "tags": ["clean"], "file": "r01.png", "flash_ok": True, "lite_ok": False}
     assert scores.list_receipts()[1]["flash_ok"] is None
 
 

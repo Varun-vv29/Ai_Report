@@ -61,58 +61,77 @@ export default function App() {
   const run = async () => {
     try {
       const res = await post("/run");
-      setNotice(res.started ? null : `Not started: ${res.reason}`);
+      setNotice(res.started ? null : `The test didn't start: ${res.reason}.`);
       setProgress(await get("/progress"));
     } catch (e) {
-      setError(e.message);
+      // The server answered but refused (e.g. no API key): show its reason, not "server down".
+      if (e.status) setNotice(`The test didn't start. ${e.detail}`);
+      else setError(e.message);
     }
   };
 
   const reset = async () => {
-    if (!window.confirm("Delete all saved answers and start fresh?")) return;
+    if (!window.confirm("Clear every saved answer? The next run starts again from the first receipt.")) return;
     try {
       await post("/reset");
       setNotice(null);
       await loadAll();
     } catch (e) {
-      setNotice(e.status === 409 ? "Can't reset while a test is running." : e.message);
+      setNotice(e.status === 409 ? "Results can't be cleared while a test is running." : e.message);
     }
   };
 
+  const closeViewer = useCallback(() => setOpenId(null), []);
+
   const setups = config?.setups ?? [];
+  const receiptCount = summary ? Object.values(summary.setups)[0]?.total : undefined;
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-      <Header running={!!progress?.running} onRun={run} onReset={reset} />
+    <div className="px-2 py-4 sm:px-6 sm:py-10">
+      <main className="relative mx-auto max-w-6xl rounded-[3px] bg-sheet shadow-[0_1px_2px_rgba(26,34,56,0.08),0_18px_40px_-18px_rgba(26,34,56,0.35)]">
+        {/* The exercise-book margin rule, between the headings and the content. */}
+        <div aria-hidden="true" className="absolute inset-y-0 left-[12.75rem] hidden w-px bg-margin md:block" />
 
-      {error && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-rose-200">
-          <span>
-            Can't reach the API at <span className="font-mono">{API_URL}</span> ({error})
-          </span>
-          <button onClick={loadAll} className="rounded-lg bg-rose-500/20 px-3 py-1 font-semibold hover:bg-rose-500/30">
-            Retry
-          </button>
-        </div>
-      )}
-      {notice && <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-amber-200">{notice}</div>}
+        <Header
+          running={!!progress?.running}
+          allowRun={!!config?.allow_run}
+          receiptCount={receiptCount}
+          onRun={run}
+          onReset={reset}
+        />
 
-      {config && <Progress progress={progress} setups={setups} />}
-
-      {summary && (
-        <>
-          <Scoreboard summary={summary} />
-          <div className="grid gap-6 lg:grid-cols-2">
-            <ByTag summary={summary} />
-            <Recommendation recommendation={summary.recommendation} setups={summary.setups} />
+        {(error || notice) && (
+          <div className="px-5 pb-8 sm:px-8 md:pl-[14rem] md:pr-10" role="alert">
+            {error && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-l-2 border-pen pl-4 text-pen">
+                <p>
+                  The results server at <span className="font-semibold">{API_URL}</span> didn't answer ({error}). Check
+                  that the backend is running, then try again.
+                </p>
+                <button onClick={loadAll} className="font-semibold underline underline-offset-4">
+                  Try again
+                </button>
+              </div>
+            )}
+            {notice && <p className="mt-3 border-l-2 border-caution pl-4 text-caution">{notice}</p>}
           </div>
-          <ReceiptGrid receipts={receipts} setups={setups} onOpen={setOpenId} />
-        </>
-      )}
+        )}
 
-      <Transparency config={config} />
+        {config && <Progress progress={progress} setups={setups} />}
 
-      {openId && <ReceiptViewer id={openId} setups={setups} onClose={() => setOpenId(null)} />}
-    </main>
+        {summary && (
+          <>
+            <Scoreboard summary={summary} allowRun={!!config?.allow_run} />
+            <Recommendation recommendation={summary.recommendation} setups={summary.setups} />
+            <ByTag summary={summary} />
+            <ReceiptGrid receipts={receipts} setups={setups} onOpen={setOpenId} />
+          </>
+        )}
+
+        <Transparency config={config} />
+      </main>
+
+      {openId && <ReceiptViewer key={openId} id={openId} setups={setups} onClose={closeViewer} />}
+    </div>
   );
 }

@@ -1,8 +1,93 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Courier Prime", ui-monospace, "Cascadia Mono", monospace;
+
+  --color-desk: #dce2e8;
+  --color-sheet: #fcfdfd;
+  --color-ink: #1a2238;
+  --color-ink-soft: #545d74;
+  --color-ink-faint: #7d869a;
+  --color-rule: #d5dde5;
+  --color-margin: #e6a3ab;
+  --color-pen: #c8243a;
+  --color-tick: #1c7a48;
+  --color-caution: #8f5f05;
+  --color-highlight: #ffe45e;
 }
 
-html { color-scheme: dark; }
-body { @apply bg-zinc-950 text-zinc-100 font-sans antialiased; }
+html {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-desk font-sans text-ink antialiased;
+  font-optical-sizing: auto;
+}
+
+/* Condensed heavy Archivo for the title and grades. */
+.type-display {
+  font-stretch: 64%;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.type-condensed {
+  font-stretch: 78%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+}
+
+/* Highlighter swipe across the lower part of a line of text. */
+.highlighter {
+  background: linear-gradient(
+    transparent 38%,
+    var(--color-highlight) 38%,
+    var(--color-highlight) 90%,
+    transparent 90%
+  );
+  padding-inline: 0.15em;
+  margin-inline: -0.15em;
+}
+
+/* Examiner's red-pen circle around a grade; drawn once on load. */
+.pen-circle path {
+  fill: none;
+  stroke: var(--color-pen);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: pen-draw 750ms cubic-bezier(0.55, 0.1, 0.3, 1) forwards;
+}
+
+@keyframes pen-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.dialog-in {
+  animation: dialog-in 160ms ease-out;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pen-circle path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .dialog-in {
+    animation: none;
+  }
+}

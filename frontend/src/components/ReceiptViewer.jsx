@@ -1,16 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { API_URL, get } from "../api";
-import { accentFor, fmtMs, setupName } from "../lib";
-
-const FIELDS = ["shop", "date", "tax", "total"];
-
-function Badge({ ok }) {
-  return ok ? (
-    <span className="rounded-md bg-emerald-500/15 px-1.5 text-xs font-bold text-emerald-300">✓</span>
-  ) : (
-    <span className="rounded-md bg-rose-500/15 px-1.5 text-xs font-bold text-rose-300">✗</span>
-  );
-}
+import { FIELD_LABELS, FIELDS, fmtMs, setupName, tagLabel } from "../lib";
+import { Mark } from "./Marks";
 
 function rawValue(answer, field) {
   try {
@@ -23,112 +14,139 @@ function rawValue(answer, field) {
   }
 }
 
+// Mounted with key={id}, so each receipt starts from a clean state.
 export default function ReceiptViewer({ id, setups, onClose }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const closeRef = useRef(null);
 
   useEffect(() => {
-    setData(null);
-    setError(null);
     get(`/receipt/${id}`).then(setData, (e) => setError(e.message));
   }, [id]);
 
   useEffect(() => {
+    const opener = document.activeElement;
+    closeRef.current?.focus();
     const onKey = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      opener?.focus?.();
+    };
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 sm:p-8" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/55 p-3 sm:p-8"
+      onClick={onClose}
+    >
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Receipt ${id}`}
-        className="w-full max-w-6xl rounded-2xl border border-zinc-800 bg-zinc-900 p-5"
+        aria-labelledby="viewer-title"
+        className="dialog-in w-full max-w-6xl rounded-[3px] bg-sheet shadow-[0_24px_60px_-20px_rgba(10,14,30,0.6)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-xl font-bold">
-            Receipt <span className="font-mono">{id}</span>
-            {data && <span className="ml-3 font-mono text-sm text-zinc-500">{data.tags.join(", ")}</span>}
+        <div className="flex items-baseline justify-between gap-4 border-b border-rule px-5 py-4 sm:px-8">
+          <h2 id="viewer-title" className="text-2xl font-bold">
+            Receipt {id}
+            {data && <span className="ml-3 text-base font-normal text-ink-soft">{data.tags.map(tagLabel).join(", ")}</span>}
           </h2>
-          <button onClick={onClose} className="rounded-lg px-3 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-white">
-            Close ✕
+          <button
+            ref={closeRef}
+            onClick={onClose}
+            className="rounded-[3px] px-3 py-1 text-sm font-semibold hover:bg-desk/60"
+          >
+            Close
           </button>
         </div>
 
-        {error && <p className="text-rose-300">Could not load receipt: {error}</p>}
-        {!data && !error && <p className="text-zinc-500">Loading…</p>}
+        <div className="px-5 py-6 sm:px-8">
+          {error && <p className="text-pen">This receipt didn't load: {error}</p>}
+          {!data && !error && <p className="text-ink-soft">Loading receipt…</p>}
 
-        {data && (
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,360px)_1fr]">
-            <img src={`${API_URL}${data.image_url}`} alt={`Receipt ${id}`} className="w-full rounded-xl bg-white" />
+          {data && (
+            <div className="grid gap-8 lg:grid-cols-[minmax(0,340px)_1fr]">
+              <img
+                src={`${API_URL}${data.image_url}`}
+                alt={`Receipt ${id}, as both models saw it`}
+                className="w-full self-start border border-rule bg-white"
+              />
 
-            <div className="min-w-0">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-zinc-500">
-                      <th className="pb-2 pr-3 font-medium">Field</th>
-                      <th className="pb-2 pr-3 font-medium">Correct</th>
-                      {setups.map((s) => (
-                        <th key={s.id} className={`pb-2 pr-3 font-semibold ${accentFor(s.id).text}`}>
-                          {setupName(s.id)}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {FIELDS.map((f) => (
-                      <tr key={f} className="border-t border-zinc-800 align-top">
-                        <td className="py-2 pr-3 capitalize text-zinc-400">{f}</td>
-                        <td className="py-2 pr-3 font-semibold">{String(data.truth[f])}</td>
-                        {setups.map((s) => {
-                          const ans = data.setups[s.id];
-                          const mark = ans.marks?.[f];
-                          if (!mark) return <td key={s.id} className="py-2 pr-3 text-zinc-600">not run</td>;
-                          return (
-                            <td key={s.id} className="py-2 pr-3">
-                              <div className="flex items-start gap-2">
-                                <Badge ok={mark.correct} />
-                                <span className="break-words">{ans.status === "failed" ? "—" : rawValue(ans, f)}</span>
-                              </div>
-                              <div className="mt-1 break-words text-xs text-zinc-500">{mark.note}</div>
-                            </td>
-                          );
-                        })}
+              <div className="min-w-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[30rem]">
+                    <thead>
+                      <tr className="text-left align-bottom">
+                        <td className="w-[18%]" />
+                        <th scope="col" className="pb-3 pr-4 font-semibold">Answer key</th>
+                        {setups.map((s) => (
+                          <th key={s.id} scope="col" className="pb-3 pr-4 font-semibold">
+                            {setupName(s.id)}
+                          </th>
+                        ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {FIELDS.map((f) => (
+                        <tr key={f} className="border-t border-rule align-top">
+                          <th scope="row" className="py-3 pr-4 text-left font-normal text-ink-soft">
+                            {FIELD_LABELS[f]}
+                          </th>
+                          <td className="py-3 pr-4 font-mono font-bold">{String(data.truth[f])}</td>
+                          {setups.map((s) => {
+                            const ans = data.setups[s.id];
+                            const mark = ans.marks?.[f];
+                            if (!mark) {
+                              return (
+                                <td key={s.id} className="py-3 pr-4 text-ink-soft">
+                                  Not marked yet
+                                </td>
+                              );
+                            }
+                            return (
+                              <td key={s.id} className="py-3 pr-4">
+                                <div className="flex items-start gap-2">
+                                  <Mark ok={mark.correct} className="mt-0.5 h-5 w-5" />
+                                  <span className="break-words font-mono">
+                                    {ans.status === "failed" ? "no answer" : rawValue(ans, f)}
+                                  </span>
+                                </div>
+                                <div className="mt-1 break-words pl-7 text-xs leading-snug text-ink-soft">{mark.note}</div>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
 
-              <div className="mt-5 space-y-3">
-                {setups.map((s) => {
-                  const ans = data.setups[s.id];
-                  return (
-                    <details key={s.id} className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
-                      <summary className="cursor-pointer text-sm">
-                        <span className={`font-semibold ${accentFor(s.id).text}`}>{setupName(s.id)}</span>
-                        <span className="ml-2 text-zinc-500">
-                          raw answer · {fmtMs(ans.latency_ms)}
-                          {ans.model_used && ans.model_used !== s.model && (
-                            <span className="ml-2 text-zinc-300">answered by backup {ans.model_used}</span>
-                          )}
-                          {ans.status === "failed" && <span className="ml-2 text-rose-300">failed: {ans.error}</span>}
-                        </span>
-                      </summary>
-                      <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-xs text-zinc-300">
-                        {ans.raw_response ?? (ans.status ? "(no response)" : "(not run yet)")}
-                      </pre>
-                    </details>
-                  );
-                })}
+                <h3 className="mt-8 font-semibold">Raw answers</h3>
+                <div className="mt-2 divide-y divide-rule border-y border-rule">
+                  {setups.map((s) => {
+                    const ans = data.setups[s.id];
+                    return (
+                      <details key={s.id} className="group py-3">
+                        <summary className="cursor-pointer">
+                          <span className="font-semibold">{setupName(s.id)}</span>
+                          <span className="ml-2 text-sm text-ink-soft">
+                            {fmtMs(ans.latency_ms)}
+                            {ans.model_used && ans.model_used !== s.model && <>, answered by backup {ans.model_used}</>}
+                          </span>
+                          {ans.status === "failed" && <span className="ml-2 text-sm text-pen">failed: {ans.error}</span>}
+                        </summary>
+                        <pre className="mt-3 overflow-x-auto whitespace-pre-wrap bg-desk/35 px-4 py-3 font-mono text-sm">
+                          {ans.raw_response ?? (ans.status ? "(no response)" : "(not run yet)")}
+                        </pre>
+                      </details>
+                    );
+                  })}
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

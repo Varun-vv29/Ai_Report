@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { fallbackNote, fmtMs, fmtPct, pctColor, SETUP_COLORS } from "./lib";
+import { fallbackNote, fmtMs, fmtPct, pctColor, tagLabel } from "./lib";
 
 test("pctColor bands", () => {
   expect(pctColor(80)).toBe("green");
@@ -16,8 +16,9 @@ test("formatters handle null", () => {
   expect(fmtMs(null)).toBe("—");
 });
 
-test("setup colours", () => {
-  expect(SETUP_COLORS).toEqual({ flash: "indigo", lite: "amber" });
+test("tag labels are plain words, unknown tags pass through", () => {
+  expect(tagLabel("indian_commas")).toBe("Lakh commas");
+  expect(tagLabel("handwritten")).toBe("handwritten");
 });
 
 test("fallbackNote names backup models only", () => {

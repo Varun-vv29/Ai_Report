@@ -1,35 +1,26 @@
-export const SETUP_COLORS = { flash: "indigo", lite: "amber" };
+export const FIELDS = ["shop", "date", "tax", "total"];
+
+export const FIELD_LABELS = { shop: "Shop name", date: "Date", tax: "Tax", total: "Total" };
+
+// Plain names for the receipt types, with what each one tests.
+export const TAGS = {
+  clean: { label: "Clean", help: "Plain amounts and dates, no discount" },
+  indian_commas: { label: "Lakh commas", help: "Amounts like ₹1,23,456.00" },
+  split_tax: { label: "Split GST", help: "CGST and SGST must be added up" },
+  noisy: { label: "Noisy scan", help: "Rotated, blurred and speckled" },
+};
+
+export function tagLabel(tag) {
+  return TAGS[tag]?.label ?? tag;
+}
 
 // Literal class names so Tailwind can see them at build time.
-export const ACCENT = {
-  indigo: {
-    text: "text-indigo-400",
-    bar: "bg-indigo-500",
-    ring: "ring-indigo-500/60",
-    soft: "bg-indigo-500/10",
-    dot: "bg-indigo-400",
-    border: "border-indigo-500/40",
-  },
-  amber: {
-    text: "text-amber-400",
-    bar: "bg-amber-500",
-    ring: "ring-amber-500/60",
-    soft: "bg-amber-500/10",
-    dot: "bg-amber-400",
-    border: "border-amber-500/40",
-  },
+export const MARK_TEXT = {
+  green: "text-tick",
+  amber: "text-caution",
+  red: "text-pen",
+  zinc: "text-ink-faint",
 };
-
-export const BAND = {
-  green: "bg-emerald-500/15 text-emerald-300",
-  amber: "bg-amber-500/15 text-amber-300",
-  red: "bg-rose-500/15 text-rose-300",
-  zinc: "bg-zinc-800 text-zinc-500",
-};
-
-export function accentFor(setupId) {
-  return ACCENT[SETUP_COLORS[setupId] ?? "indigo"];
-}
 
 export function pctColor(p) {
   if (p === null || p === undefined) return "zinc";
@@ -58,3 +49,4 @@ export function fallbackNote(answeredBy, primary) {
   if (!backups.length) return null;
   return backups.map(([model, n], i) => `${n} ${i === 0 ? "answered " : ""}by ${model}`).join(", ");
 }
+

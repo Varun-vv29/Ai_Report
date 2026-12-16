@@ -107,7 +107,7 @@ def list_receipts() -> list[dict]:
     rows = _rows()
     out = []
     for t in runner.load_truth():
-        item = {"id": t["id"], "tags": t["tags"]}
+        item = {"id": t["id"], "tags": t["tags"], "file": t["file"]}
         for s in config.SETUPS:
             row = rows.get((t["id"], s["id"]))
             item[f"{s['id']}_ok"] = all(m["correct"] for m in mark_receipt(t, row).values()) if row else None
