@@ -13,6 +13,7 @@ from marking import FIELDS, clean_amount, clean_date, mark_amount, mark_date, ma
 
 MAX_BYTES = 10 * 1024 * 1024
 MAX_SIDE = 2000
+MAX_PIXELS = 50_000_000  # a 50-megapixel photo; bigger risks running out of memory
 MARKERS = {"shop": mark_shop, "date": mark_date, "tax": mark_amount, "total": mark_amount}
 
 
@@ -28,7 +29,11 @@ def prepare_image(data: str) -> bytes:
         raise ValueError("image over 10 MB")
     try:
         img = Image.open(io.BytesIO(raw))
+        if img.width * img.height > MAX_PIXELS:
+            raise ValueError("image too large: over 50 megapixels")
         img.load()
+    except Image.DecompressionBombError:
+        raise ValueError("image too large: over 50 megapixels")
     except (UnidentifiedImageError, OSError):
         raise ValueError("not an image")
     img = ImageOps.exif_transpose(img)

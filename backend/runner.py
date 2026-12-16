@@ -7,6 +7,7 @@ import json
 import os
 import sqlite3
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 
@@ -29,6 +30,7 @@ CREATE TABLE IF NOT EXISTS results (
 """
 
 _client = None
+_client_lock = threading.Lock()  # uploads call two models at once; build one client only
 
 
 def connect() -> sqlite3.Connection:
@@ -74,8 +76,9 @@ def call_gemini(model: str, img_bytes: bytes) -> str:
     from google import genai
     from google.genai import types
 
-    if _client is None:
-        _client = genai.Client(http_options=types.HttpOptions(timeout=config.REQUEST_TIMEOUT_MS))
+    with _client_lock:
+        if _client is None:
+            _client = genai.Client(http_options=types.HttpOptions(timeout=config.REQUEST_TIMEOUT_MS))
     resp = _client.models.generate_content(
         model=model,
         contents=[types.Part.from_bytes(data=img_bytes, mime_type="image/png"), config.PROMPT],

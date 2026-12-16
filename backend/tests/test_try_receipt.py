@@ -103,3 +103,10 @@ def test_read_receipt_uses_fallback():
 
     out = try_receipt.read_receipt(FLASH, b"img", {}, call_model=main_out)
     assert out["status"] == "ok" and out["model_used"] == FLASH["fallbacks"][0]
+
+
+def test_prepare_image_refuses_huge_pixel_count_with_a_clear_message():
+    buf = io.BytesIO()
+    Image.new("1", (20000, 20000)).save(buf, "PNG")  # ~50 KB file, 400 million pixels
+    with pytest.raises(ValueError, match="too large"):
+        try_receipt.prepare_image(base64.b64encode(buf.getvalue()).decode())

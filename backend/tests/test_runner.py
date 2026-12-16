@@ -264,3 +264,54 @@ def test_cli_without_key_exits_before_clearing_failures(tmp_data):
         runner.main(["--retry-timeouts"])
     assert "backend/.env" in str(exit_info.value.code)
     assert len(rows()) == 1
+
+
+def test_simultaneous_first_calls_share_one_client(monkeypatch):
+    """Two uploads at once must not build two clients: the replaced one closes mid-request."""
+    import gc
+    import threading
+    import time
+    from google import genai
+
+    class Conn:
+        closed = False
+
+    class Models:
+        def __init__(self, conn):
+            self.conn = conn
+
+        def generate_content(self, **kw):
+            time.sleep(0.1)
+            gc.collect()
+            if self.conn.closed:
+                raise RuntimeError("Cannot send a request, as the client has been closed.")
+            return type("R", (), {"text": "{}"})()
+
+    class FakeClient:  # like genai.Client: slow to build, closes its connection when collected
+        def __init__(self, **kw):
+            time.sleep(0.05)
+            self._conn = Conn()
+
+        @property
+        def models(self):
+            return Models(self._conn)
+
+        def __del__(self):
+            self._conn.closed = True
+
+    monkeypatch.setattr(genai, "Client", FakeClient)
+    monkeypatch.setattr(runner, "_client", None)
+    errors = []
+
+    def call():
+        try:
+            runner.call_gemini("m", b"")
+        except Exception as exc:
+            errors.append(str(exc))
+
+    threads = [threading.Thread(target=call) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []
