@@ -44,8 +44,13 @@ def test_resume_does_not_repeat(tmp_data):
     assert len(later) == 2 and len(rows()) == 6
 
 
+FLASH_CHAIN = 1 + len(config.SETUPS[0]["fallbacks"])
+LITE_CHAIN = 1 + len(config.SETUPS[1]["fallbacks"])
+
+
 def test_one_failure_is_recorded_and_run_continues(tmp_data):
-    replies = iter([Exception("429 RESOURCE_EXHAUSTED"), "not json"])
+    # r01: every Flash model is out of quota, then Lite answers with bad JSON.
+    replies = iter([Exception("429 RESOURCE_EXHAUSTED")] * FLASH_CHAIN + ["not json"])
 
     def model(m, b):
         r = next(replies, ANSWER)
@@ -81,7 +86,9 @@ def test_classify_error():
 
 
 def test_retry_timeouts_reruns_only_timed_out_rows(tmp_data):
-    replies = iter([Exception("The read operation timed out"), Exception("429 RESOURCE_EXHAUSTED")])
+    # r01: every Flash model times out, then every Lite model is out of quota.
+    replies = iter([Exception("The read operation timed out")] * FLASH_CHAIN
+                   + [Exception("429 RESOURCE_EXHAUSTED")] * LITE_CHAIN)
 
     def model(m, b):
         r = next(replies, ANSWER)
@@ -96,6 +103,70 @@ def test_retry_timeouts_reruns_only_timed_out_rows(tmp_data):
     runner.run_all(call_model=lambda m, b: again.append(m) or ANSWER, sleep=no_sleep)
     assert len(again) == 1
     assert [r[3] for r in rows() if r[2] == "failed"] == ["rate_limit"]
+
+
+PRIMARY = {s["id"]: s["model"] for s in config.SETUPS}
+FIRST_BACKUP = {s["id"]: s["fallbacks"][0] for s in config.SETUPS}
+
+
+def model_used_rows():
+    con = sqlite3.connect(config.DB_FILE)
+    try:
+        return con.execute("SELECT receipt_id, setup, status, model_used FROM results").fetchall()
+    finally:
+        con.close()
+
+
+def test_fallback_answers_when_primary_rate_limited(tmp_data):
+    tried = []
+
+    def model(m, b):
+        tried.append(m)
+        if m == PRIMARY["flash"]:
+            raise Exception("429 RESOURCE_EXHAUSTED quota exceeded")
+        return ANSWER
+
+    runner.run_all(call_model=model, sleep=no_sleep)
+    got = model_used_rows()
+    assert len(got) == 6 and all(r[2] == "ok" for r in got)
+    assert {r[3] for r in got if r[1] == "flash"} == {FIRST_BACKUP["flash"]}
+    assert {r[3] for r in got if r[1] == "lite"} == {PRIMARY["lite"]}
+    assert tried.count(PRIMARY["flash"]) == 1  # skipped for the rest of the run
+
+
+def test_bad_json_does_not_fall_back(tmp_data):
+    tried = []
+    runner.run_all(call_model=lambda m, b: tried.append(m) or "not json", sleep=no_sleep)
+    assert set(tried) == {PRIMARY["flash"], PRIMARY["lite"]}
+    assert all(r[2] == "failed" for r in model_used_rows())
+
+
+def test_all_models_unavailable_records_failure(tmp_data):
+    def model(m, b):
+        raise Exception("503 UNAVAILABLE: model is overloaded")
+
+    runner.run_all(call_model=model, sleep=no_sleep)
+    assert len(rows()) == 6 and all(r[2] == "failed" for r in rows())
+
+
+def test_is_unavailable():
+    assert runner.is_unavailable(Exception("429 RESOURCE_EXHAUSTED"))
+    assert runner.is_unavailable(Exception("404 NOT_FOUND models/x is not found"))
+    assert runner.is_unavailable(Exception("503 UNAVAILABLE"))
+    assert runner.is_unavailable(TimeoutError())
+    assert not runner.is_unavailable(json.JSONDecodeError("x", "", 0))
+
+
+def test_old_rows_backfilled_with_primary_model(tmp_data):
+    con = sqlite3.connect(config.DB_FILE)
+    con.execute("CREATE TABLE results (receipt_id TEXT, setup TEXT, status TEXT, error TEXT, raw_response TEXT,"
+                " shop TEXT, date TEXT, tax TEXT, total TEXT, latency_ms INTEGER, created_at TEXT,"
+                " PRIMARY KEY (receipt_id, setup))")
+    con.execute("INSERT INTO results VALUES ('r01','lite','ok',NULL,'{}',NULL,NULL,NULL,NULL,5,'x')")
+    con.commit()
+    con.close()
+    runner.init_db()
+    assert model_used_rows() == [("r01", "lite", "ok", PRIMARY["lite"])]
 
 
 def test_timeout_is_120_seconds():

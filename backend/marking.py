@@ -18,6 +18,8 @@ MARKING_RULES = [
     "removed; correct if at least 85% similar (difflib ratio).",
     "A missing, empty or unreadable value is wrong. A failed call (timeout, bad JSON, rate limit) "
     "makes all four fields wrong.",
+    "If a model is unavailable (quota, missing, overloaded or timeout), a backup model from the same "
+    "family answers instead; that answer is scored for the setup and labelled with the model that gave it.",
 ]
 
 

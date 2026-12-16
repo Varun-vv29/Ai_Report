@@ -113,6 +113,9 @@ export default function ReceiptViewer({ id, setups, onClose }) {
                         <span className={`font-semibold ${accentFor(s.id).text}`}>{setupName(s.id)}</span>
                         <span className="ml-2 text-zinc-500">
                           raw answer · {fmtMs(ans.latency_ms)}
+                          {ans.model_used && ans.model_used !== s.model && (
+                            <span className="ml-2 text-zinc-300">answered by backup {ans.model_used}</span>
+                          )}
                           {ans.status === "failed" && <span className="ml-2 text-rose-300">failed: {ans.error}</span>}
                         </span>
                       </summary>

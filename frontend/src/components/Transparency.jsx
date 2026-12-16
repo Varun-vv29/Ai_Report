@@ -15,6 +15,11 @@ export default function Transparency({ config }) {
               <li key={s.id}>
                 <span className={`font-semibold ${accentFor(s.id).text}`}>{setupName(s.id)}</span>
                 <span className="ml-2 font-mono text-zinc-400">{s.model}</span>
+                {s.fallbacks?.length > 0 && (
+                  <div className="ml-4 text-xs text-zinc-500">
+                    backups if unavailable: <span className="font-mono">{s.fallbacks.join(" → ")}</span>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

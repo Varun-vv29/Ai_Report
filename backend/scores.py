@@ -7,6 +7,7 @@ import csv
 import io
 import json
 import sys
+from collections import Counter
 
 import config
 import runner
@@ -47,6 +48,7 @@ def _setup_summary(setup: dict, truths: list[dict], rows: dict) -> dict:
         "avg_latency_ms": round(sum(latencies) / len(latencies)) if latencies else None,
         "max_latency_ms": max(latencies) if latencies else None,
         "by_tag": by_tag,
+        "answered_by": dict(Counter(r["model_used"] for _, _, r in marked if r["status"] == "ok")),
     }
 
 
@@ -94,6 +96,7 @@ def get_receipt(receipt_id: str) -> dict:
             "error": row["error"] if row else None,
             "raw_response": row["raw_response"] if row else None,
             "latency_ms": row["latency_ms"] if row else None,
+            "model_used": row["model_used"] if row else None,
             "marks": mark_receipt(truth, row) if row else None,
         }
     return {"id": truth["id"], "tags": truth["tags"], "file": truth["file"],
@@ -116,7 +119,7 @@ def export_csv() -> str:
     rows = _rows()
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\n")
-    header = ["receipt_id", "setup", "status", "error", "latency_ms"]
+    header = ["receipt_id", "setup", "model_used", "status", "error", "latency_ms"]
     for f in FIELDS:
         header += [f"truth_{f}", f"ai_{f}", f"ok_{f}"]
     writer.writerow(header)
@@ -126,7 +129,8 @@ def export_csv() -> str:
             if not row:
                 continue
             marks = mark_receipt(t, row)
-            line = [t["id"], s["id"], row["status"], row["error"] or "", row["latency_ms"] or ""]
+            line = [t["id"], s["id"], row["model_used"] or "", row["status"], row["error"] or "",
+                    row["latency_ms"] or ""]
             for f in FIELDS:
                 line += [t[f], row[f] if row[f] is not None else "", "✓" if marks[f]["correct"] else "✗"]
             writer.writerow(line)

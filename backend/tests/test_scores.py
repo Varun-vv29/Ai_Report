@@ -14,8 +14,10 @@ CORRECT = {t["id"]: {"shop": t["shop"], "date": t["date"], "tax": str(t["tax"]),
 def add(receipt_id, setup, status="ok", error=None, latency_ms=1000, **vals):
     runner.init_db()
     con = sqlite3.connect(config.DB_FILE)
-    con.execute("INSERT INTO results VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                (receipt_id, setup, status, error, str(vals) if vals else None, vals.get("shop"),
+    primary = {s["id"]: s["model"] for s in config.SETUPS}[setup]
+    con.execute("INSERT INTO results (receipt_id, setup, model_used, status, error, raw_response, shop, date,"
+                " tax, total, latency_ms, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (receipt_id, setup, primary, status, error, str(vals) if vals else None, vals.get("shop"),
                  vals.get("date"), vals.get("tax"), vals.get("total"),
                  latency_ms if status == "ok" else None, "2026-12-16T00:00:00"))
     con.commit()
@@ -84,8 +86,21 @@ def test_list_receipts(tmp_data):
     assert scores.list_receipts()[1]["flash_ok"] is None
 
 
+def test_answered_by_counts_backup_answers(tmp_data):
+    add("r01", "flash", **CORRECT["r01"])
+    add("r02", "flash", **CORRECT["r02"])
+    con = sqlite3.connect(config.DB_FILE)
+    con.execute("UPDATE results SET model_used = 'gemini-3.8-flash' WHERE receipt_id = 'r02'")
+    con.commit()
+    con.close()
+    f = scores.get_summary()["setups"]["flash"]
+    assert f["answered_by"] == {config.SETUPS[0]["model"]: 1, "gemini-3.8-flash": 1}
+    assert f["all_correct"] == 100.0
+    assert scores.get_receipt("r02")["setups"]["flash"]["model_used"] == "gemini-3.8-flash"
+
+
 def test_export_csv(tmp_data):
     add("r01", "flash", **CORRECT["r01"])
     lines = scores.export_csv().splitlines()
-    assert lines[0].startswith("receipt_id,setup,status,error,latency_ms,truth_shop,ai_shop,ok_shop")
+    assert lines[0].startswith("receipt_id,setup,model_used,status,error,latency_ms,truth_shop,ai_shop,ok_shop")
     assert len(lines) == 2 and "✓" in lines[1]

@@ -49,3 +49,12 @@ export function fmtMs(ms) {
 export function setupName(id) {
   return id.charAt(0).toUpperCase() + id.slice(1);
 }
+
+// "3 answered by gemini-3.8-flash, 1 by gemini-2.5-flash" — backup models only; null if none.
+export function fallbackNote(answeredBy, primary) {
+  const backups = Object.entries(answeredBy ?? {})
+    .filter(([model, n]) => model !== primary && n > 0)
+    .sort((a, b) => b[1] - a[1]);
+  if (!backups.length) return null;
+  return backups.map(([model, n], i) => `${n} ${i === 0 ? "answered " : ""}by ${model}`).join(", ");
+}

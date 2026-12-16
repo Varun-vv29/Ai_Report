@@ -1,4 +1,4 @@
-import { accentFor, fmtMs, fmtPct, setupName } from "../lib";
+import { accentFor, fallbackNote, fmtMs, fmtPct, setupName } from "../lib";
 
 const FIELDS = ["shop", "date", "tax", "total"];
 
@@ -16,6 +16,9 @@ function SetupCard({ id, s }) {
       </div>
       <p className="mt-1 text-xs text-zinc-500">
         {s.done}/{s.total} receipts marked
+        {fallbackNote(s.answered_by, s.model) && (
+          <span className="text-zinc-400"> · {fallbackNote(s.answered_by, s.model)} (backup)</span>
+        )}
       </p>
       <div className="mt-5 space-y-2">
         {FIELDS.map((f) => (

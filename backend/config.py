@@ -25,9 +25,14 @@ FONT_CANDIDATES = [
 
 # The two setups under test. Adding a model is one line here.
 # (gemini-3.5 is the newest generation offering both Flash and Flash-Lite as of 2026-12-16.)
+# "fallbacks" answer in order when the main model is unavailable (quota, missing, overloaded,
+# timeout). Their answers count in the score and are labelled with the model that gave them.
+# gemini-3.6-flash is left out: it shares gemini-3.5-flash's free-tier quota.
 SETUPS = [
-    {"id": "flash", "model": "gemini-3.5-flash"},
-    {"id": "lite", "model": "gemini-3.5-flash-lite"},
+    {"id": "flash", "model": "gemini-3.5-flash",
+     "fallbacks": ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-2.5-flash"]},
+    {"id": "lite", "model": "gemini-3.5-flash-lite",
+     "fallbacks": ["gemini-3.1-flash-lite", "gemini-2.5-flash-lite"]},
 ]
 
 # Same prompt for both setups; shown publicly in the UI.
