@@ -72,6 +72,7 @@ python runner.py                 # run the exam; Ctrl+C any time, re-run to resu
 python runner.py --retry-unavailable   # retry answers no model could give (e.g. quota)
 python -m pytest tests           # 62 backend tests; they never use your key or your results
 uvicorn api:app --port 8000      # add ALLOW_RUN=1 to backend/.env to show Run test / Clear results
+                                 # add ALLOW_TRY=1 to show "Try your own" (upload a receipt; nothing saved)
 cd ../frontend && npm install && npm test && npm run dev   # VITE_API_URL defaults to :8000
 ```
 

@@ -50,3 +50,12 @@ export function fallbackNote(answeredBy, primary) {
   return backups.map(([model, n], i) => `${n} ${i === 0 ? "answered " : ""}by ${model}`).join(", ");
 }
 
+// Typed answers for POST /try: trimmed, blanks left out (a blank field is shown, not marked).
+export function answersPayload(form) {
+  const out = {};
+  for (const f of FIELDS) {
+    const v = (form?.[f] ?? "").trim();
+    if (v) out[f] = v;
+  }
+  return out;
+}

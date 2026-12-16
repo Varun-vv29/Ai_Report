@@ -8,6 +8,7 @@ import ReceiptViewer from "./components/ReceiptViewer";
 import Recommendation from "./components/Recommendation";
 import Scoreboard from "./components/Scoreboard";
 import Transparency from "./components/Transparency";
+import TryReceipt from "./components/TryReceipt";
 
 export default function App() {
   const [summary, setSummary] = useState(null);
@@ -127,6 +128,8 @@ export default function App() {
             <ReceiptGrid receipts={receipts} setups={setups} onOpen={setOpenId} />
           </>
         )}
+
+        {config?.allow_try && <TryReceipt setups={setups} />}
 
         <Transparency config={config} />
       </main>

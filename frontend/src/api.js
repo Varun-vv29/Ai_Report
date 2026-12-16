@@ -1,7 +1,8 @@
 export const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
-async function request(method, path) {
-  const res = await fetch(`${API_URL}${path}`, { method });
+async function request(method, path, body) {
+  const init = body === undefined ? { method } : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const res = await fetch(`${API_URL}${path}`, init);
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -19,3 +20,4 @@ async function request(method, path) {
 
 export const get = (path) => request("GET", path);
 export const post = (path) => request("POST", path);
+export const postJson = (path, body) => request("POST", path, body);

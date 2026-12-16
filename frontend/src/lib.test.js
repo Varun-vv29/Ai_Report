@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { fallbackNote, fmtMs, fmtPct, pctColor, tagLabel } from "./lib";
+import { answersPayload, fallbackNote, fmtMs, fmtPct, pctColor, tagLabel } from "./lib";
 
 test("pctColor bands", () => {
   expect(pctColor(80)).toBe("green");
@@ -30,4 +30,9 @@ test("fallbackNote names backup models only", () => {
   expect(
     fallbackNote({ "gemini-3.5-flash": 16, "gemini-3.8-flash": 3, "gemini-2.5-flash": 1 }, "gemini-3.5-flash"),
   ).toBe("3 answered by gemini-3.8-flash, 1 by gemini-2.5-flash");
+});
+
+test("answersPayload trims and drops blank answers", () => {
+  expect(answersPayload({ shop: " A1 ", date: "", tax: "  ", total: "110" })).toEqual({ shop: "A1", total: "110" });
+  expect(answersPayload({})).toEqual({});
 });
