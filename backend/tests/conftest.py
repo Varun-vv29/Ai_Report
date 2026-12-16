@@ -1,9 +1,15 @@
 import json
+import tempfile
+from pathlib import Path
 
 import pytest
 from PIL import Image
 
 import config
+
+# Importing api builds the app, which opens the database. Point it at a throwaway file
+# before any test module is imported, so tests never touch the real data/results.db.
+config.DB_FILE = Path(tempfile.mkdtemp(prefix="report-card-tests-")) / "results.db"
 
 TMP_TRUTH = [
     {"id": "r01", "file": "r01.png", "shop": "A1 Medicals", "date": "2026-12-05",
@@ -27,3 +33,15 @@ def tmp_data(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RECEIPTS_DIR", receipts)
     monkeypatch.setattr(config, "DB_FILE", tmp_path / "results.db")
     return tmp_path
+
+
+@pytest.fixture(autouse=True)
+def no_real_api_key(monkeypatch):
+    """No test may reach Gemini: hide any key from the shell or backend/.env.
+
+    setenv-then-delenv makes monkeypatch restore the original state afterwards,
+    even if a test sets the variable itself.
+    """
+    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        monkeypatch.setenv(name, "")
+        monkeypatch.delenv(name)

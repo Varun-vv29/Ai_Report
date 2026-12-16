@@ -11,6 +11,7 @@ async function request(method, path) {
     }
     const err = new Error(`${res.status} ${detail}`);
     err.status = res.status;
+    err.detail = detail;
     throw err;
   }
   return res.json();

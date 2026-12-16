@@ -66,14 +66,19 @@ receipt images and correct answers (`backend/data/`), raw AI answers and which m
 ```bash
 cd backend
 python -m venv ../.venv && ../.venv/Scripts/python -m pip install -r requirements.txt   # Windows
-export GEMINI_API_KEY=your_key
+cp .env.example .env             # then put your key after GEMINI_API_KEY= in backend/.env
 python make_receipts.py          # receipts + truth.json (self-checking)
 python runner.py                 # run the exam; Ctrl+C any time, re-run to resume
 python runner.py --retry-unavailable   # retry answers no model could give (e.g. quota)
-python -m pytest tests           # 50 backend tests
-uvicorn api:app --port 8000
+python -m pytest tests           # 62 backend tests; they never use your key or your results
+uvicorn api:app --port 8000      # add ALLOW_RUN=1 to backend/.env to show Run test / Clear results
 cd ../frontend && npm install && npm test && npm run dev   # VITE_API_URL defaults to :8000
 ```
+
+**API key:** keep it in `backend/.env`. Git ignores that file, and only this app reads it.
+A `GEMINI_API_KEY` already set in the environment takes priority over the file, which is how a host
+such as Render supplies it. Never put the key in the frontend: `VITE_` variables are visible to every visitor.
+If no key is found, `runner.py` and the Run test button stop with a message instead of recording failures.
 
 ## Tech stack
 Python · Pillow · Gemini API (google-genai) · SQLite · FastAPI · React + Vite + Tailwind

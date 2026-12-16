@@ -4,6 +4,8 @@ Modules read these as `config.X` at call time, so tests can monkeypatch them.
 """
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 SEED = 42
 
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -11,6 +13,19 @@ DATA_DIR = BACKEND_DIR / "data"
 RECEIPTS_DIR = DATA_DIR / "receipts"
 TRUTH_FILE = DATA_DIR / "truth.json"
 DB_FILE = DATA_DIR / "results.db"
+ENV_FILE = BACKEND_DIR / ".env"
+
+
+def load_env(path: Path = ENV_FILE) -> None:
+    """Read settings such as GEMINI_API_KEY from backend/.env (kept out of git).
+
+    A variable already set in the environment wins, so a host's settings or a
+    one-off `$env:GEMINI_API_KEY = ...` override the file. A missing file is fine.
+    """
+    load_dotenv(path, override=False)
+
+
+load_env()
 
 TAGS = ["clean", "indian_commas", "split_tax", "noisy"]
 
