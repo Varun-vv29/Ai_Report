@@ -178,3 +178,51 @@ def test_reset(tmp_data):
     runner.run_all(call_model=lambda m, b: ANSWER, sleep=no_sleep)
     runner.reset()
     assert rows() == [] and runner.get_progress()["flash"]["done"] == 0
+
+
+def test_backup_lists_exclude_retired_models():
+    for s in config.SETUPS:
+        assert not any(m.startswith("gemini-2.5") for m in s["fallbacks"]), s["id"]
+
+
+def test_classify_unavailable_kinds():
+    assert runner.classify_error(Exception("404 NOT_FOUND. model is no longer available")) == "model_not_found"
+    assert runner.classify_error(Exception("503 UNAVAILABLE. The model is overloaded")) == "overloaded"
+
+
+def test_chain_failure_records_every_model_cause(tmp_data):
+    def model(m, b):
+        if m == PRIMARY["flash"]:
+            raise Exception("429 RESOURCE_EXHAUSTED")
+        if m in config.SETUPS[0]["fallbacks"]:
+            raise Exception("503 UNAVAILABLE overloaded")
+        return ANSWER
+
+    runner.run_all(call_model=model, sleep=no_sleep)
+    errors = {r[3] for r in rows() if r[1] == "flash"}
+    chain = config.SETUPS[0]["fallbacks"]
+    assert errors == {"; ".join([f"{PRIMARY['flash']}: rate_limit"] + [f"{m}: overloaded" for m in chain])}
+
+
+def test_clear_unavailable_retries_chain_failures_not_bad_answers(tmp_data):
+    replies = iter([Exception("503 UNAVAILABLE")] * FLASH_CHAIN + ["not json"])
+
+    def model(m, b):
+        r = next(replies, ANSWER)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+    runner.run_all(call_model=model, sleep=no_sleep)
+    assert runner.clear_failures("unavailable") == 1
+    assert [r[3] for r in rows() if r[2] == "failed"] == ["bad_json"]
+
+
+def test_clear_unavailable_matches_old_raw_messages(tmp_data):
+    runner.run_all(call_model=lambda m, b: ANSWER, sleep=no_sleep)
+    con = sqlite3.connect(config.DB_FILE)
+    con.execute("UPDATE results SET status='failed', error=? WHERE receipt_id='r01' AND setup='flash'",
+                ("404 NOT_FOUND. {'error': {'code': 404, 'message': 'This model is no longer available'}}",))
+    con.commit()
+    con.close()
+    assert runner.clear_failures("unavailable") == 1

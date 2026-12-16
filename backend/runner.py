@@ -88,7 +88,19 @@ def classify_error(exc: Exception) -> str:
     lowered = message.lower()
     if isinstance(exc, TimeoutError) or any(w in lowered for w in ("timeout", "timed out", "deadline")):
         return "timeout"
+    if "404" in message or "NOT_FOUND" in message:
+        return "model_not_found"
+    if "503" in message or "UNAVAILABLE" in message or "overloaded" in lowered:
+        return "overloaded"
     return message[:200] or type(exc).__name__
+
+
+UNAVAILABLE = ("rate_limit", "timeout", "model_not_found", "overloaded")
+
+
+def _error_labels(error: str) -> list[str]:
+    """Labels in a stored error: 'timeout' or 'gemini-x: rate_limit; gemini-y: overloaded'."""
+    return [part.rsplit(": ", 1)[-1] for part in (error or "").split("; ")]
 
 
 def get_progress() -> dict[str, dict]:
@@ -122,8 +134,13 @@ def clear_failures(kind: str) -> int:
     con = connect()
     try:
         failed = con.execute("SELECT receipt_id, setup, error FROM results WHERE status = 'failed'").fetchall()
-        targets = [(r["receipt_id"], r["setup"]) for r in failed
-                   if classify_error(Exception(r["error"] or "")) == kind]
+        if kind == "unavailable":
+            targets = [(r["receipt_id"], r["setup"]) for r in failed
+                       if all(label in UNAVAILABLE for label in _error_labels(r["error"]))
+                       or classify_error(Exception(r["error"] or "")) in UNAVAILABLE]
+        else:
+            targets = [(r["receipt_id"], r["setup"]) for r in failed
+                       if classify_error(Exception(r["error"] or "")) == kind]
         con.executemany("DELETE FROM results WHERE receipt_id = ? AND setup = ?", targets)
         con.commit()
         return len(targets)
@@ -133,16 +150,12 @@ def clear_failures(kind: str) -> int:
 
 def is_unavailable(exc: Exception) -> bool:
     """True when the model could not answer at all, so a fallback model should try."""
-    if classify_error(exc) in ("rate_limit", "timeout"):
-        return True
-    message = str(exc)
-    return any(w in message for w in ("404", "NOT_FOUND", "503", "UNAVAILABLE")) or "overloaded" in message.lower()
+    return classify_error(exc) in UNAVAILABLE
 
 
 def _skip_for_run(exc: Exception) -> bool:
     """Quota and missing-model errors won't clear up within a run; overload and timeouts might."""
-    message = str(exc)
-    return classify_error(exc) == "rate_limit" or "404" in message or "NOT_FOUND" in message
+    return classify_error(exc) in ("rate_limit", "model_not_found")
 
 
 def _save(receipt_id, setup, model_used, status, error, raw, values, latency_ms) -> None:
@@ -159,11 +172,12 @@ def _save(receipt_id, setup, model_used, status, error, raw, values, latency_ms)
         con.close()
 
 
-def _answer(setup: dict, img_bytes: bytes, call_model, skip: set) -> tuple:
+def _answer(setup: dict, img_bytes: bytes, call_model, skip: dict) -> tuple:
     """Try the main model, then each fallback. Returns (model, status, error, raw, values, latency_ms)."""
     chain = [setup["model"], *setup.get("fallbacks", [])]
     candidates = [m for m in chain if m not in skip] or chain[:1]
     last = None
+    causes = [(m, skip[m]) for m in chain if m in skip]  # models already out for this run
     for model in candidates:
         raw, latency_ms = None, None
         try:
@@ -175,8 +189,13 @@ def _answer(setup: dict, img_bytes: bytes, call_model, skip: set) -> tuple:
             last = (model, "failed", classify_error(exc), raw, {}, latency_ms)
             if not is_unavailable(exc):
                 return last  # the model answered badly: that is its own result, no fallback
+            if model not in skip:
+                causes.append((model, classify_error(exc)))
             if _skip_for_run(exc):
-                skip.add(model)
+                skip[model] = classify_error(exc)
+    # Every model was unavailable: keep each one's reason unless they were all the same.
+    if len({label for _, label in causes}) > 1:
+        last = (*last[:2], "; ".join(f"{m}: {label}" for m, label in causes), *last[3:])
     return last
 
 
@@ -189,7 +208,7 @@ def run_all(progress_callback=None, call_model=call_gemini, sleep=time.sleep) ->
     finally:
         con.close()
 
-    skip: set[str] = set()  # models that are out of quota or missing for the rest of this run
+    skip: dict[str, str] = {}  # model -> reason, for models out of quota or missing for this run
     for receipt in truth:
         img_bytes = None
         for setup in config.SETUPS:
@@ -210,5 +229,7 @@ if __name__ == "__main__":
         print(f"Cleared {clear_failures('timeout')} timed-out answers; retrying them.")
     if "--retry-rate-limits" in sys.argv:
         print(f"Cleared {clear_failures('rate_limit')} rate-limited answers; retrying them.")
+    if "--retry-unavailable" in sys.argv:
+        print(f"Cleared {clear_failures('unavailable')} answers no model could give; retrying them.")
     run_all(progress_callback=print)
     print("Done.")
