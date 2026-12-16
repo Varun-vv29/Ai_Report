@@ -4,7 +4,9 @@ Resume: a (receipt_id, setup) pair that already has a row is skipped.
 Run: python runner.py
 """
 import json
+import os
 import sqlite3
+import sys
 import time
 from datetime import datetime, timezone
 
@@ -55,6 +57,18 @@ def load_truth() -> list[dict]:
     return json.loads(config.TRUTH_FILE.read_text(encoding="utf-8"))
 
 
+NO_KEY_MESSAGE = (
+    "No Gemini API key found. Put the line GEMINI_API_KEY=your-key in backend/.env "
+    "(copy backend/.env.example), then try again."
+)
+
+
+def require_api_key() -> None:
+    """Stop before any call if no key is set, instead of saving a failed answer per receipt."""
+    if not any((os.environ.get(name) or "").strip() for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY")):
+        raise RuntimeError(NO_KEY_MESSAGE)
+
+
 def call_gemini(model: str, img_bytes: bytes) -> str:
     global _client
     from google import genai
@@ -81,10 +95,11 @@ def parse_answer(text: str) -> dict:
 
 def classify_error(exc: Exception) -> str:
     message = str(exc)
-    if "429" in message or "RESOURCE_EXHAUSTED" in message:
-        return "rate_limit"
+    # Bad JSON first: a decode error's message can contain "429" as a character position.
     if isinstance(exc, json.JSONDecodeError) or (isinstance(exc, ValueError) and message == "bad_json"):
         return "bad_json"
+    if "429" in message or "RESOURCE_EXHAUSTED" in message:
+        return "rate_limit"
     lowered = message.lower()
     if isinstance(exc, TimeoutError) or any(w in lowered for w in ("timeout", "timed out", "deadline")):
         return "timeout"
@@ -200,6 +215,8 @@ def _answer(setup: dict, img_bytes: bytes, call_model, skip: dict) -> tuple:
 
 
 def run_all(progress_callback=None, call_model=call_gemini, sleep=time.sleep) -> None:
+    if call_model is call_gemini:
+        require_api_key()
     init_db()
     truth = load_truth()
     con = connect()
@@ -222,14 +239,20 @@ def run_all(progress_callback=None, call_model=call_gemini, sleep=time.sleep) ->
             sleep(config.SLEEP_SECONDS)
 
 
-if __name__ == "__main__":
-    import sys
-
-    if "--retry-timeouts" in sys.argv:
+def main(argv: list[str]) -> None:
+    try:
+        require_api_key()  # before clearing anything, so a missing key loses no saved answers
+    except RuntimeError as exc:
+        sys.exit(str(exc))
+    if "--retry-timeouts" in argv:
         print(f"Cleared {clear_failures('timeout')} timed-out answers; retrying them.")
-    if "--retry-rate-limits" in sys.argv:
+    if "--retry-rate-limits" in argv:
         print(f"Cleared {clear_failures('rate_limit')} rate-limited answers; retrying them.")
-    if "--retry-unavailable" in sys.argv:
+    if "--retry-unavailable" in argv:
         print(f"Cleared {clear_failures('unavailable')} answers no model could give; retrying them.")
     run_all(progress_callback=print)
     print("Done.")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

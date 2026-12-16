@@ -226,3 +226,41 @@ def test_clear_unavailable_matches_old_raw_messages(tmp_data):
     con.commit()
     con.close()
     assert runner.clear_failures("unavailable") == 1
+
+
+def test_bad_json_mentioning_429_is_not_a_rate_limit():
+    exc = json.JSONDecodeError("Extra data", "x" * 500, 429)
+    assert runner.classify_error(exc) == "bad_json"
+    assert not runner.is_unavailable(exc)
+
+
+def test_require_api_key_says_where_to_put_it():
+    with pytest.raises(RuntimeError, match=r"backend/\.env"):
+        runner.require_api_key()
+
+
+def test_require_api_key_accepts_google_api_key_too(monkeypatch):
+    monkeypatch.setenv("GOOGLE_API_KEY", "k")
+    runner.require_api_key()
+
+
+def test_blank_api_key_counts_as_missing(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "   ")
+    with pytest.raises(RuntimeError):
+        runner.require_api_key()
+
+
+def test_run_without_key_stops_before_saving_anything(tmp_data):
+    runner.init_db()
+    with pytest.raises(RuntimeError, match=r"backend/\.env"):
+        runner.run_all(sleep=no_sleep)
+    assert rows() == []
+
+
+def test_cli_without_key_exits_before_clearing_failures(tmp_data):
+    runner.init_db()
+    runner._save("r01", "flash", "gemini-3.5-flash", "failed", "timeout", None, {}, None)
+    with pytest.raises(SystemExit) as exit_info:
+        runner.main(["--retry-timeouts"])
+    assert "backend/.env" in str(exit_info.value.code)
+    assert len(rows()) == 1
