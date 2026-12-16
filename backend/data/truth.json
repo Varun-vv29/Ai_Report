@@ -1,0 +1,222 @@
+[
+  {
+    "id": "r01",
+    "file": "r01.png",
+    "shop": "Royal Footwear",
+    "date": "2026-02-27",
+    "tax": 82.88,
+    "total": 1740.38,
+    "tags": [
+      "clean"
+    ]
+  },
+  {
+    "id": "r02",
+    "file": "r02.png",
+    "shop": "Royal Footwear",
+    "date": "2026-10-07",
+    "tax": 410.4,
+    "total": 2690.4,
+    "tags": [
+      "clean"
+    ]
+  },
+  {
+    "id": "r03",
+    "file": "r03.png",
+    "shop": "Balaji Electronics",
+    "date": "2026-02-19",
+    "tax": 733.14,
+    "total": 4806.14,
+    "tags": [
+      "clean"
+    ]
+  },
+  {
+    "id": "r04",
+    "file": "r04.png",
+    "shop": "Royal Footwear",
+    "date": "2026-04-27",
+    "tax": 174.42,
+    "total": 1143.42,
+    "tags": [
+      "clean"
+    ]
+  },
+  {
+    "id": "r05",
+    "file": "r05.png",
+    "shop": "FreshMart Pvt Ltd",
+    "date": "2026-12-10",
+    "tax": 497.88,
+    "total": 3263.88,
+    "tags": [
+      "clean"
+    ]
+  },
+  {
+    "id": "r06",
+    "file": "r06.png",
+    "shop": "Mehta Opticals",
+    "date": "2026-10-13",
+    "tax": 6750.0,
+    "total": 128250.0,
+    "tags": [
+      "indian_commas"
+    ]
+  },
+  {
+    "id": "r07",
+    "file": "r07.png",
+    "shop": "Royal Footwear",
+    "date": "2026-09-13",
+    "tax": 24408.0,
+    "total": 160008.0,
+    "tags": [
+      "indian_commas"
+    ]
+  },
+  {
+    "id": "r08",
+    "file": "r08.png",
+    "shop": "A1 Medicals",
+    "date": "2026-07-17",
+    "tax": 30672.0,
+    "total": 192552.0,
+    "tags": [
+      "indian_commas"
+    ]
+  },
+  {
+    "id": "r09",
+    "file": "r09.png",
+    "shop": "Balaji Electronics",
+    "date": "2026-03-22",
+    "tax": 10908.0,
+    "total": 71508.0,
+    "tags": [
+      "indian_commas"
+    ]
+  },
+  {
+    "id": "r10",
+    "file": "r10.png",
+    "shop": "City Mobile Point",
+    "date": "2026-02-24",
+    "tax": 19782.0,
+    "total": 118692.0,
+    "tags": [
+      "indian_commas"
+    ]
+  },
+  {
+    "id": "r11",
+    "file": "r11.png",
+    "shop": "Sharma General Store",
+    "date": "2026-02-27",
+    "tax": 701.64,
+    "total": 4599.64,
+    "tags": [
+      "split_tax"
+    ]
+  },
+  {
+    "id": "r12",
+    "file": "r12.png",
+    "shop": "Gupta Kirana Bhandar",
+    "date": "2026-07-24",
+    "tax": 536.12,
+    "total": 3365.69,
+    "tags": [
+      "split_tax"
+    ]
+  },
+  {
+    "id": "r13",
+    "file": "r13.png",
+    "shop": "FreshMart Pvt Ltd",
+    "date": "2026-05-23",
+    "tax": 712.72,
+    "total": 4672.22,
+    "tags": [
+      "split_tax"
+    ]
+  },
+  {
+    "id": "r14",
+    "file": "r14.png",
+    "shop": "Balaji Electronics",
+    "date": "2026-07-30",
+    "tax": 85.6,
+    "total": 537.32,
+    "tags": [
+      "split_tax"
+    ]
+  },
+  {
+    "id": "r15",
+    "file": "r15.png",
+    "shop": "New Delhi Book Depot",
+    "date": "2026-08-18",
+    "tax": 315.8,
+    "total": 6631.8,
+    "tags": [
+      "split_tax"
+    ]
+  },
+  {
+    "id": "r16",
+    "file": "r16.png",
+    "shop": "Sharma General Store",
+    "date": "2026-07-19",
+    "tax": 925.2,
+    "total": 5808.2,
+    "tags": [
+      "noisy"
+    ]
+  },
+  {
+    "id": "r17",
+    "file": "r17.png",
+    "shop": "Annapurna Restaurant",
+    "date": "2026-02-04",
+    "tax": 291.25,
+    "total": 6116.25,
+    "tags": [
+      "noisy"
+    ]
+  },
+  {
+    "id": "r18",
+    "file": "r18.png",
+    "shop": "Sharma General Store",
+    "date": "2026-08-23",
+    "tax": 67.35,
+    "total": 1279.65,
+    "tags": [
+      "noisy"
+    ]
+  },
+  {
+    "id": "r19",
+    "file": "r19.png",
+    "shop": "Krishna Bakery & Sweets",
+    "date": "2026-08-13",
+    "tax": 451.98,
+    "total": 2962.98,
+    "tags": [
+      "noisy"
+    ]
+  },
+  {
+    "id": "r20",
+    "file": "r20.png",
+    "shop": "New Delhi Book Depot",
+    "date": "2026-03-21",
+    "tax": 586.71,
+    "total": 3683.23,
+    "tags": [
+      "noisy"
+    ]
+  }
+]

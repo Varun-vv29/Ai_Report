@@ -1,0 +1,7 @@
+pillow
+python-dateutil
+google-genai
+fastapi
+uvicorn
+httpx
+pytest
