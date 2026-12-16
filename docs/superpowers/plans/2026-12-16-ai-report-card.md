@@ -558,3 +558,22 @@ These are public, outward-facing steps:
 4. Fill `<VERCEL_URL>`, `<RENDER_URL>` and `repo_url` in `/config`, then commit.
 
 Expected: the live page loads the saved results and opens a receipt.
+
+---
+
+### Task 8: Model fallback (design addendum)
+
+**Files:** Modify `backend/config.py`, `backend/runner.py`, `backend/scores.py`, `backend/tests/test_runner.py`, `backend/tests/test_scores.py`, `frontend/src/lib.js`, `frontend/src/lib.test.js`, `frontend/src/components/{Scoreboard,ReceiptViewer,Transparency}.jsx`
+
+**Interfaces:**
+- `config.SETUPS[i]["fallbacks"]: list[str]`
+- `runner.is_unavailable(exc) -> bool`: True for rate_limit, timeout, or a 404/NOT_FOUND/503/UNAVAILABLE/overloaded message.
+- The `results` table gains a `model_used TEXT` column. `init_db()` adds it if missing and backfills NULLs with the setup's main model. INSERTs name their columns.
+- `run_all` tries `[model] + fallbacks` minus the run's skip set. 429 and 404 add the model to the skip set. Latency is the answering call's time.
+- `scores` per setup gets `answered_by: {model: count}` (ok rows). `get_receipt` setups get `model_used`. The CSV gets a `model_used` column after `setup`.
+- `lib.fallbackNote(answeredBy, primary) -> string | null`, e.g. `"3 answered by gemini-3.8-flash"`.
+- CLI: `python runner.py --retry-rate-limits` (same idea as `--retry-timeouts`).
+
+**Tests (write first, watch fail):** fallback answers when the main model is rate-limited (the main model is tried only once per run, and rows record the backup's model); bad JSON does not fall back; all models unavailable gives a failed row; old rows are backfilled; `answered_by` counts and the CSV `model_used` header; `fallbackNote` returns null when only the main model answered.
+
+**Then:** `python runner.py --retry-rate-limits` fills r16, r18 and r20; check the page in the browser.

@@ -82,3 +82,23 @@ deterministic from seed 42.
 ## Known limits (accepted)
 - Discounts and date formats are not tagged, so the by-tag table does not isolate them.
 - Each by-tag cell is out of 5 receipts.
+
+## Addendum (2026-12-16): model fallback — user decision
+- **Why:** Flash hit the free tier's 20 requests/day; the user wants every receipt answered.
+  "The important thing is that a model answers, not which one."
+- **Approaches considered:** A. count backup answers in the setup's score, labelled;
+  B. show them but leave them out of the score; C. keep counting them as failures.
+  **User chose A.**
+- **Rules:**
+  - Each setup has a backup list in `config.SETUPS[*]["fallbacks"]`.
+    Flash: `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-2.5-flash`.
+    Lite: `gemini-3.1-flash-lite`, `gemini-2.5-flash-lite`.
+    (`gemini-3.6-flash` is left out: it shares 3.5-flash's quota.)
+  - A backup is used when the model is unavailable: rate limit / quota (429), not found (404),
+    overloaded (503 / UNAVAILABLE) or timeout. A model that returns 429 or 404 is skipped
+    for the rest of that run. Bad JSON is the model's own answer and does NOT trigger a backup.
+  - If every model in the chain is unavailable → failed row, as before.
+  - Each row records `model_used` (existing rows backfilled with the setup's main model).
+    Backup answers count in the score and the latency like any other answer.
+  - Shown: scoreboard line "N answered by <model>", the viewer's raw-answer header,
+    a `model_used` CSV column, and the backup chain in the transparency panel.
